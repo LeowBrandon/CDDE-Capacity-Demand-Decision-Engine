@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CDDE — Capacity &amp; Demand Decision Engine</title>
+<style>
+:root{--bg:#f2f5f8;--card:#fff;--text:#16202a;--muted:#66727f;--blue:#1455d9;--navy:#102a43;--navy2:#173f63;--red:#c62f2f;--amber:#b67900;--green:#18874d;--border:#d9e0e7}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+header{height:58px;background:var(--navy);color:#fff;display:flex;align-items:center;padding:0 20px;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}header .tag{font-size:12px;opacity:.75}
+header select{background:#1d4368;color:#fff;border:1px solid #35618c;border-radius:6px;padding:6px 9px}
+nav{background:var(--navy2);padding:0 12px;display:flex;gap:2px;overflow-x:auto}
+nav button{background:transparent;border:0;color:#c6d5e2;padding:11px 13px;cursor:pointer;font-size:13px;white-space:nowrap;border-bottom:3px solid transparent}
+nav button.active,nav button:hover{color:#fff;border-bottom-color:#6fb3ff}
+main{padding:18px;max-width:1520px;margin:auto}.view{display:none}.view.active{display:block}
+.grid{display:grid;gap:13px}.cards{grid-template-columns:repeat(5,minmax(0,1fr))}.two{grid-template-columns:1.3fr .7fr}.three{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:15px;box-shadow:0 1px 4px rgba(16,42,67,.05)}
+.label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.value{font-size:25px;font-weight:700;margin-top:4px}.sub{font-size:12px;color:var(--muted);margin-top:4px}
+h2{margin:2px 0 13px;font-size:19px}.toolbar{display:flex;gap:9px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.btn{background:var(--blue);border:0;color:#fff;border-radius:6px;padding:9px 14px;cursor:pointer;font-size:13px}
+.btn.secondary{background:#e8edf3;color:#1a3a5c}.btn.danger{background:#b33030}.btn.green{background:#17864c}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:hover{filter:brightness(1.08)}.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6fb3ff;outline-offset:1px}
+input,select,textarea{padding:8px;border:1px solid #c9d2da;border-radius:6px;background:#fff;color:var(--text);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf0f3;vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#f7f9fb;position:sticky;top:0}
+.pill{padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.firm{background:#e4f5ec;color:#147647}.prob{background:#fff3d6;color:#96670a}.fore{background:#e8edf3;color:#566473}
+.alert{padding:10px 12px;border-radius:8px;margin-bottom:8px;border:1px solid var(--border);display:flex;justify-content:space-between;gap:10px}
+.alert.RED{background:#fdeeee;border-color:#eec2c2}.alert.AMBER{background:#fff8e3;border-color:#e8d48d}.alert.GREEN{background:#ecf8f1;border-color:#bbe4cd}
+.riskdot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot-red{background:var(--red)}.dot-green{background:var(--green)}.dot-amber{background:#d79b12}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:Consolas,monospace}
+.kpi-good{color:var(--green)}.kpi-bad{color:var(--red)}
+.weekgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.week{border:1px solid var(--border);border-radius:9px;padding:11px;background:#fff;cursor:pointer}
+.week:hover{border-color:var(--blue)}
+.week.sel{border-color:var(--blue);box-shadow:0 0 0 2px rgba(20,85,217,.25)}
+.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:7px 0 4px;background:#edf1f5}
+.stack>div{height:100%}.seg-firm{background:#1455d9}.seg-prob{background:#7aa5f0}.seg-fore{background:#c9d6e4}
+.bar{height:9px;background:#e9edf1;border-radius:5px;overflow:hidden;margin:6px 0}
+.bar>div{height:100%;background:var(--blue)}
+.modal{position:fixed;inset:0;background:rgba(8,20,32,.48);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
+.modal.open{display:flex}.modalbox{background:#fff;border-radius:12px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:20px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.full{grid-column:1/-1}
+.impact{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.delta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.delta .pos{color:var(--green);font-weight:700}.delta .neg{color:var(--red);font-weight:700}
+.codebox{background:#0c1824;color:#dbe7f3;padding:13px;border-radius:8px;font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap}
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:600;font-size:13px}
+.banner.rule1{background:#ecf8f1;border:1px solid #bbe4cd;color:#146a3d}
+.banner.rule2{background:#fdeeee;border:1px solid #eec2c2;color:#9c2626}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters select,.filters input{width:auto}
+.reason-missing{border-color:var(--red)!important}
+.tag-internal{color:#7a4fc9;font-weight:700}.tag-external{color:#0f6cbf;font-weight:700}
+.tablewrap{overflow:auto;max-height:62vh}
+@media(max-width:1000px){.cards,.two,.three,.row,.impact,.delta{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.cards,.two,.three,.row,.impact,.delta{grid-template-columns:1fr}header{height:auto;padding:10px 14px}}
+</style></head>
+<body>
+<header>
+  <h1>CDDE — Capacity &amp; Demand Decision Engine <span class="tag">MVP v1.0 · decision support, human-controlled</span></h1>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="tag" id="todayTag"></span>
+    <label class="tag" for="plantSel">Plant</label>
+    <select id="plantSel" onchange="changePlant()"><option>Plant 02</option><option>Plant 05</option></select>
+  </div>
+</header>
+<nav id="nav">
+  <button data-v="dashboard" class="active">Command Center</button>
+  <button data-v="demands">Demand Register</button>
+  <button data-v="planning">12-Week Planning</button>
+  <button data-v="workbench">Allocation Workbench</button>
+  <button data-v="scenario">Scenario Simulator</button>
+  <button data-v="exceptions">Exception Center</button>
+  <button data-v="ai">AI Intake</button>
+  <button data-v="audit">Audit Trail</button>
+  <button data-v="kpis">KPIs</button>
+  <button data-v="settings">Settings</button>
+</nav>
+<main>
+<section id="dashboard" class="view active">
+  <div id="ruleBanner"></div>
+  <div class="grid cards" id="kpis"></div>
+  <div class="grid two" style="margin-top:13px">
+    <div class="card"><div class="toolbar"><strong>System recommendation (top by priority score)</strong><button class="btn" onclick="show('workbench')">Open Workbench</button></div><div id="recSummary"></div></div>
+    <div class="card"><div class="toolbar"><strong>Exceptions</strong><button class="btn secondary" onclick="show('exceptions')">View all</button></div><div id="dashExceptions"></div></div>
+  </div>
+</section>
+<section id="demands" class="view">
+  <div class="toolbar"><h2>Integrated Demand Register</h2>
+    <div style="display:flex;gap:8px">
+      <button class="btn secondary" onclick="openImport()">Import Excel / CSV</button>
+      <button class="btn" onclick="openDemand()">+ Add Demand</button>
+    </div>
+  </div>
+  <div class="filters">
+    <select id="fltType" onchange="loadDemands()"><option value="">Type: all</option><option>External</option><option>Internal</option></select>
+    <select id="fltConf" onchange="loadDemands()"><option value="">Confidence: all</option><option>Firm</option><option>Probable</option><option>Forecast</option></select>
+    <select id="fltStatus" onchange="loadDemands()"><option value="">Status: all</option><option>Open</option><option>Allocated</option><option>Closed</option></select>
+    <input id="fltText" placeholder="Search customer / project…" oninput="loadDemands()">
+  </div>
+  <div class="card tablewrap"><table><thead><tr><th>ID</th><th>Project / Customer</th><th>Type</th><th>Product</th><th>Qty</th><th>Allocated</th><th>Due</th><th>Margin</th><th>Programme exposure</th><th>Confidence</th><th>Source</th><th></th></tr></thead><tbody id="demandTable"></tbody></table></div>
+</section>
+<section id="planning" class="view">
+  <h2>12-Week Demand vs Capacity</h2>
+  <div class="toolbar"><span class="muted small">Click a week to see why it is RED / AMBER. Planning demand weights: Firm 100% · Probable 70% · Forecast 30%.</span></div>
+  <div id="weekLegend" style="margin-bottom:10px" class="small muted"></div>
+  <div class="weekgrid" id="weeks"></div>
+  <div class="card" id="weekDetail" style="margin-top:13px;display:none"></div>
+</section>
+<section id="workbench" class="view">
+  <div class="toolbar"><h2>Allocation Workbench</h2>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="bucketSel" onchange="loadWorkbench()"></select>
+      <button class="btn" onclick="runAlloc()">Re-run Optimiser</button>
+      <button class="btn green" onclick="approveAll()">Accept Recommendation</button>
+    </div>
+  </div>
+  <div id="wbBanner"></div>
+  <div class="grid cards" id="wbKpis"></div>
+  <div class="card" style="margin-top:13px" class="tablewrap"><div class="tablewrap"><table><thead><tr><th>#</th><th>Demand</th><th>Type</th><th>Requested</th><th>Recommended</th><th>Margin</th><th>Contribution</th><th>Programme protected</th><th>Priority score</th><th>Confidence</th><th>Decision</th></tr></thead><tbody id="allocTable"></tbody></table></div></div>
+</section>
+<section id="scenario" class="view">
+  <h2>Scenario Simulator</h2>
+  <div class="grid two">
+    <div class="card"><div class="toolbar"><strong>What-if allocation</strong><button class="btn" onclick="runScenario()">Calculate impact</button></div>
+      <div class="small muted" style="margin-bottom:8px">Adjust quantities, then compare the economic outcome against the system recommendation.</div>
+      <div id="scenarioInputs"></div></div>
+    <div class="card"><strong>Scenario result vs recommendation</strong><div id="scenarioResult" class="muted" style="margin-top:12px">Enter allocations and calculate the economic impact.</div></div>
+  </div>
+</section>
+<section id="exceptions" class="view">
+  <div class="toolbar"><h2>Exception Center</h2><button class="btn secondary" onclick="loadExceptions()">Refresh</button></div>
+  <div class="card" id="exceptionList"></div>
+</section>
+<section id="ai" class="view">
+  <h2>AI-Assisted Demand Intake</h2>
+  <div class="grid two">
+    <div class="card"><div class="label">Paste WhatsApp / email / note</div>
+      <textarea id="aiText" style="width:100%;margin-top:6px;min-height:110px">Need another 450 cubes for Block C by Friday. Site is now pushing the programme.</textarea>
+      <button class="btn" style="margin-top:10px" onclick="extractAI()">Extract Demand</button>
+      <p class="small muted" style="margin-top:10px">AI converts unstructured text into a proposed demand record. A scheduler must review it — AI never makes allocation decisions.</p>
+    </div>
+    <div class="card"><div class="label">Extraction result</div><div id="aiResult" class="muted" style="margin-top:10px">Run an extraction to see structured output with confidence.</div></div>
+  </div>
+  <div class="card" style="margin-top:13px"><div class="toolbar"><strong>Pending human validation</strong><button class="btn secondary" onclick="loadIntake()">Refresh</button></div><div id="intakeList"></div></div>
+</section>
+<section id="audit" class="view">
+  <div class="toolbar"><h2>Decision Audit Trail</h2><button class="btn secondary" onclick="loadAudit()">Refresh</button></div>
+  <div class="card tablewrap"><table><thead><tr><th>Time</th><th>Demand</th><th>Recommended</th><th>Actual</th><th>Value impact</th><th>Reason</th><th>User</th><th>Review</th></tr></thead><tbody id="auditTable"></tbody></table></div>
+</section>
+<section id="kpis" class="view">
+  <h2>Pilot Business Outcomes</h2>
+  <div class="card"><div class="tablewrap"><table><thead><tr><th>KPI</th><th>Before</th><th>Pilot</th><th>Change</th></tr></thead><tbody id="kpiTable"></tbody></table></div>
+  <p class="small muted" style="margin-top:10px">Inventory benefit + margin benefit + avoided programme cost = pilot economic value. Success is measured in business outcomes, not logins.</p></div>
+</section>
+<section id="settings" class="view">
+  <h2>Settings — Business Rules &amp; Capacity</h2>
+  <div class="grid two">
+    <div class="card"><div class="toolbar"><strong>Configurable rules</strong></div><div class="tablewrap"><table><thead><tr><th>Rule</th><th>Value</th><th>Description</th></tr></thead><tbody id="rulesTable"></tbody></table></div></div>
+    <div>
+      <div class="card"><div class="toolbar"><strong>Capacity model</strong><span class="small muted">Theoretical − maintenance − downtime − changeover − committed = available</span></div><div class="tablewrap"><table><thead><tr><th>Product</th><th>Week</th><th>Theoretical</th><th>Maint.</th><th>Down</th><th>Chg.</th><th>Avail.</th></tr></thead><tbody id="capTable"></tbody></table></div></div>
+      <div class="card" style="margin-top:13px"><div class="toolbar"><strong>Demo data</strong><button class="btn danger" onclick="resetDemo()">Reset seed data</button></div><p class="small muted">Restores the original demand register, capacities and clears decisions, scenarios and AI intake.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="demandModal"><div class="modalbox">
+  <h2 id="demandModalTitle">Add Demand</h2>
+  <div class="row">
+    <div><label class="label">Type</label><select id="f_type"><option>External</option><option>Internal</option></select></div>
+    <div><label class="label">Plant</label><select id="f_plant"></select></div>
+    <div><label class="label">Customer</label><input id="f_customer"></div>
+    <div><label class="label">Project</label><input id="f_project"></div>
+    <div><label class="label">Product</label><select id="f_product"></select></div>
+    <div><label class="label">Quantity (m³)</label><input id="f_qty" type="number" min="0"></div>
+    <div><label class="label">Required date</label><input id="f_date" type="date"></div>
+    <div><label class="label">Latest acceptable date</label><input id="f_latest" type="date"></div>
+    <div><label class="label">Contribution margin RM/m³</label><input id="f_margin" type="number" value="100"></div>
+    <div><label class="label">Confidence</label><select id="f_conf"><option>Firm</option><option>Probable</option><option>Forecast</option></select></div>
+    <div><label class="label">Programme days at risk</label><input id="f_days" type="number" value="0"></div>
+    <div><label class="label">Programme cost / day (RM)</label><input id="f_cost" type="number" value="0"></div>
+    <div><label class="label">Urgency (0-100)</label><input id="f_urg" type="number" value="50"></div>
+    <div><label class="label">Contractual priority (0-100)</label><input id="f_ctr" type="number" value="50"></div>
+  </div>
+  <div style="text-align:right"><button class="btn secondary" onclick="closeModal('demandModal')">Cancel</button> <button class="btn" onclick="saveDemand()">Save</button></div>
+</div></div>
+
+<div class="modal" id="overrideModal"><div class="modalbox">
+  <h2>Override recommendation — <span id="ovName"></span></h2>
+  <p class="small muted">System recommends <b id="ovRec"></b> m³. Enter the actual allocation. A reason is required (Rule 5); impacts above the extreme-trade-off threshold trigger a cross-functional review (Rule 6).</p>
+  <div class="row">
+    <div><label class="label">Actual allocation (m³)</label><input id="ovActual" type="number" min="0"></div>
+    <div><label class="label">User</label><input id="ovUser" value="demo-supervisor"></div>
+  </div>
+  <div style="margin-bottom:10px"><label class="label">Reason</label>
+    <select id="ovReasonSel" onchange="if(this.value!=='')document.getElementById('ovReason').value=this.value">
+      <option value="">Choose…</option><option>Customer contractual commitment</option><option>Production constraint</option><option>Data incorrect</option><option>Customer escalation</option><option>Project information outdated</option><option>Other</option>
+    </select>
+    <input id="ovReason" style="margin-top:6px" placeholder="Required — why is the recommendation being changed?">
+  </div>
+  <div style="text-align:right"><button class="btn secondary" onclick="closeModal('overrideModal')">Cancel</button> <button class="btn danger" onclick="saveOverride()">Record Override</button></div>
+</div></div>
+
+<div class="modal" id="importModal"><div class="modalbox" style="max-width:900px">
+  <h2>Import Demand Register — Excel / CSV</h2>
+  <p class="small muted">Columns are mapped automatically (Demand ID, Type, Customer, Project, Plant, Product, Qty, Required Date, Margin, Status…). Invalid rows are excluded and listed below.</p>
+  <input type="file" id="importFile" accept=".csv,.xlsx,.xls" style="margin-bottom:10px">
+  <div style="margin-bottom:10px"><button class="btn secondary" onclick="previewImport()">Validate file</button> <span id="importSummary" class="small muted"></span></div>
+  <div id="importPreview" class="tablewrap" style="max-height:44vh"></div>
+  <div style="text-align:right;margin-top:10px"><button class="btn secondary" onclick="closeModal('importModal')">Cancel</button> <button class="btn green" id="commitBtn" onclick="commitImport()" disabled>Import valid rows</button></div>
+</div></div>
+
+<div class="modal" id="aiReviewModal"><div class="modalbox">
+  <h2>Review AI extraction</h2>
+  <div class="row">
+    <div><label class="label">Project</label><input id="rv_project"></div>
+    <div><label class="label">Quantity (m³)</label><input id="rv_qty" type="number"></div>
+    <div><label class="label">Product</label><select id="rv_product"></select></div>
+    <div><label class="label">Required date</label><input id="rv_date" type="date"></div>
+    <div><label class="label">Confidence</label><select id="rv_conf"><option>Firm</option><option>Probable</option><option>Forecast</option></select></div>
+    <div><label class="label">Margin RM/m³</label><input id="rv_margin" type="number"></div>
+  </div>
+  <p class="small muted" id="rvRaw"></p>
+  <div style="text-align:right"><button class="btn secondary" onclick="closeModal('aiReviewModal')">Cancel</button> <button class="btn danger" onclick="reviewAI('reject')">Reject</button> <button class="btn green" onclick="reviewAI('edit')">Approve (with edits)</button></div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const fmt=n=>'RM '+Number(n||0).toLocaleString('en-MY',{maximumFractionDigits:0});
+const fmtS=n=>(n>=0?'+':'−')+'RM '+Math.abs(Number(n||0)).toLocaleString('en-MY',{maximumFractionDigits:0});
+let state={plant:'Plant 02',meta:null,demands:[],recommendation:null,allocResult:null,importRows:null,editId:null,reviewId:null,selWeek:null};
+
+async function api(url,opt={}){const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opt});if(!r.ok){let m;try{m=(await r.json()).detail}catch(e){m=await r.text()}throw new Error(m)}return r.json()}
+function show(id){$$('.view').forEach(x=>x.classList.remove('active'));$('#'+id).classList.add('active');$$('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.v===id));({dashboard:loadDashboard,demands:loadDemands,planning:loadPlanning,workbench:loadWorkbench,scenario:buildScenario,exceptions:loadExceptions,ai:loadIntake,audit:loadAudit,kpis:loadKpis,settings:loadSettings}[id]||(()=>{}))()}
+$$('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function closeModal(id){$('#'+id).classList.remove('open')}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function confPill(c){return `<span class="pill ${c==='Firm'?'firm':c==='Probable'?'prob':'fore'}">${c}</span>`}
+function typeTag(t){return t==='Internal'?'<span class="tag-internal">INT</span>':'<span class="tag-external">EXT</span>'}
+
+async function boot(){
+  state.meta=await api('/api/meta');
+  $('#todayTag').textContent='Week of '+state.meta.today;
+  const ps=$('#plantSel'); ps.innerHTML=state.meta.plants.map(p=>`<option ${p===state.plant?'selected':''}>${p}</option>`).join('');
+  $('#f_plant').innerHTML=state.meta.plants.map(p=>`<option>${p}</option>`).join('');
+  $('#f_product').innerHTML=state.meta.products.map(p=>`<option>${p}</option>`).join('');
+  $('#rv_product').innerHTML=state.meta.products.map(p=>`<option>${p}</option>`).join('');
+  $('#f_date').value=state.meta.today;
+  loadDashboard();
+}
+function changePlant(){state.plant=$('#plantSel').value;state.selWeek=null;loadDashboard()}
+
+/* ---------------- Command Center ---------------- */
+async function loadDashboard(){
+  try{
+    const d=await api(`/api/dashboard/today?plant=${encodeURIComponent(state.plant)}`);
+    state.recommendation=d.recommendation;
+    $('#ruleBanner').innerHTML=d.rule.startsWith('Rule 2')
+      ?`<div class="banner rule2">${esc(d.rule)} — planning demand ${d.planning_demand.toLocaleString()} m³ vs capacity ${d.capacity.toLocaleString()} m³. Supervisor decision required.</div>`
+      :`<div class="banner rule1">${esc(d.rule)}</div>`;
+    const prot=(d.recommendation?.total_value)||0;
+    $('#kpis').innerHTML=[['Available capacity',d.capacity.toLocaleString()+' m³',''],['Firm demand',d.firm_demand.toLocaleString()+' m³',''],['Planning demand',d.planning_demand.toLocaleString()+' m³',''],['Shortage',d.shortage.toLocaleString()+' m³',d.shortage>0?'kpi-bad':'kpi-good'],['Protected value',fmt(prot),'kpi-good']]
+      .map(x=>`<div class="card"><div class="label">${x[0]}</div><div class="value ${x[2]}">${x[1]}</div></div>`).join('');
+    const top=(d.recommendation?.allocations||[]).slice(0,5);
+    $('#recSummary').innerHTML=top.length?top.map((a,i)=>`<div class="alert ${a.action==='Defer'?'RED':'GREEN'}"><span><b>${i+1}. ${esc(a.name)}</b><br><span class="small">${a.recommended.toFixed(0)} / ${a.quantity.toFixed(0)} m³ · ${a.action} · score ${a.score}</span></span><span>${fmt(a.contribution+a.programme_protected)}</span></div>`).join(''):'<div class="muted">No open demand.</div>';
+    $('#dashExceptions').innerHTML=d.exceptions.length?d.exceptions.map(e=>`<div class="alert ${e.level}"><span><b>${esc(e.title)}</b><br><span class="small">${esc(e.detail)}</span></span><span>${e.value?fmt(e.value):''}</span></div>`).join(''):'<div class="muted">No exceptions.</div>';
+  }catch(e){$('#kpis').innerHTML=`<div class="card"><div class="kpi-bad">${esc(e.message)}</div></div>`}
+}
+
+/* ---------------- Demand Register ---------------- */
+async function loadDemands(){
+  const q=new URLSearchParams();q.set('plant',state.plant);
+  if($('#fltType').value)q.set('demand_type',$('#fltType').value);
+  if($('#fltConf').value)q.set('confidence',$('#fltConf').value);
+  if($('#fltStatus').value)q.set('status',$('#fltStatus').value);
+  const ds=await api('/api/demands?'+q);
+  const txt=($('#fltText').value||'').toLowerCase();
+  state.demands=txt?ds.filter(r=>(r.customer_name+' '+r.project_name).toLowerCase().includes(txt)):ds;
+  $('#demandTable').innerHTML=state.demands.map(r=>`<tr>
+    <td class="mono">${esc(r.demand_id)}</td>
+    <td><b>${esc(r.project_name||r.customer_name)}</b>${r.project_name&&r.customer_name?`<br><span class="small muted">${esc(r.customer_name)}</span>`:''}</td>
+    <td>${typeTag(r.demand_type)}</td><td>${esc(r.product)}</td>
+    <td>${r.quantity.toLocaleString()}</td><td>${r.allocated.toLocaleString()}</td>
+    <td>${r.required_date}${r.latest_date?`<br><span class="small muted">latest ${r.latest_date}</span>`:''}</td>
+    <td>${fmt(r.margin_per_unit)}/m³</td>
+    <td>${r.programme_exposure?r.programme_days+'d · '+fmt(r.programme_exposure):'—'}</td>
+    <td>${confPill(r.confidence)}</td><td class="small">${esc(r.source_type)}</td>
+    <td><button class="btn secondary" onclick="openDemand('${r.demand_id}')">Edit</button></td></tr>`).join('')||'<tr><td colspan="12" class="muted">No demands match the filters.</td></tr>';
+}
+function openDemand(id){
+  state.editId=id||null;
+  $('#demandModalTitle').textContent=id?'Edit Demand '+id:'Add Demand';
+  if(id){const r=state.demands.find(x=>x.demand_id===id);if(r){
+    $('#f_type').value=r.demand_type;$('#f_plant').value=r.plant;$('#f_customer').value=r.customer_name;
+    $('#f_project').value=r.project_name;$('#f_product').value=r.product;$('#f_qty').value=r.quantity;
+    $('#f_date').value=r.required_date;$('#f_latest').value=r.latest_date||'';$('#f_margin').value=r.margin_per_unit;
+    $('#f_conf').value=r.confidence;$('#f_days').value=r.programme_days;$('#f_cost').value=r.programme_cost_per_day;
+    $('#f_urg').value=r.urgency_score;$('#f_ctr').value=r.contractual_priority;}}
+  $('#demandModal').classList.add('open');
+}
+async function saveDemand(){
+  const payload={demand_type:$('#f_type').value,customer_name:$('#f_customer').value,project_name:$('#f_project').value,
+    plant:$('#f_plant').value,product:$('#f_product').value,quantity:Number($('#f_qty').value),required_date:$('#f_date').value,
+    latest_date:$('#f_latest').value||null,margin_per_unit:Number($('#f_margin').value),confidence:$('#f_conf').value,
+    programme_days:Number($('#f_days').value),programme_cost_per_day:Number($('#f_cost').value),
+    urgency_score:Number($('#f_urg').value),contractual_priority:Number($('#f_ctr').value),source_type:'Manual'};
+  if(!payload.quantity){alert('Quantity required');return}
+  try{
+    if(state.editId){await api('/api/demands/'+state.editId,{method:'PUT',body:JSON.stringify(payload)})}
+    else{await api('/api/demands',{method:'POST',body:JSON.stringify(payload)})}
+    closeModal('demandModal');loadDemands();
+  }catch(e){alert(e.message)}
+}
+</script>
+
+<script>
+/* ---------------- 12-week planning ---------------- */
+async function loadPlanning(){
+  const d=await api(`/api/dashboard/12-week?plant=${encodeURIComponent(state.plant)}`);
+  $('#weekLegend').innerHTML='<span class="riskdot dot-green"></span>comfortable&nbsp; <span class="riskdot dot-amber"></span>tight&nbsp; <span class="riskdot dot-red"></span>shortage';
+  $('#weeks').innerHTML=d.weeks.map((w,i)=>{const pct=w.available?Math.min(100,w.planning/w.available*100):0;
+    return `<div class="week ${state.selWeek===i?'sel':''}" onclick="state.selWeek=state.selWeek===${i}?null:${i};loadPlanning()">
+      <div class="toolbar" style="margin-bottom:4px"><b>${esc(w.product)}</b><span class="small muted">${w.week}</span></div>
+      <div class="small">Capacity <b>${w.available.toLocaleString()}</b> m³</div>
+      <div class="stack"><div class="seg-firm" style="width:${w.available?Math.min(100,w.firm/w.available*100):0}%"></div><div class="seg-prob" style="width:${w.available?Math.min(100,w.probable/w.available*100):0}%"></div><div class="seg-fore" style="width:${w.available?Math.min(100,w.forecast/w.available*100):0}%"></div></div>
+      <div class="small">Plan <b>${w.planning.toLocaleString()}</b> m³ (${pct.toFixed(0)}%)</div>
+      <div class="bar"><div style="width:${pct}%;background:${w.risk==='RED'?'var(--red)':w.risk==='AMBER'?'#d79b12':'var(--green)'}"></div></div>
+      <span class="riskdot ${w.risk==='RED'?'dot-red':w.risk==='AMBER'?'dot-amber':'dot-green'}"></span><b class="small">${w.risk}</b>
+    </div>`}).join('');
+  if(state.selWeek!=null&&d.weeks[state.selWeek]){
+    const w=d.weeks[state.selWeek];
+    $('#weekDetail').style.display='block';
+    $('#weekDetail').innerHTML=`<strong>Week of ${w.week} (${esc(w.product)}) — why is it ${w.risk}?</strong>
+      <div class="impact">
+        <div class="card"><div class="label">Firm demand</div><div class="value">${w.firm.toLocaleString()} m³</div></div>
+        <div class="card"><div class="label">Probable (70%)</div><div class="value">${w.probable.toLocaleString()} m³</div></div>
+        <div class="card"><div class="label">Forecast (30%)</div><div class="value">${w.forecast.toLocaleString()} m³</div></div>
+      </div>
+      <div class="small">Capacity ${w.available.toLocaleString()} m³ → planning demand ${w.planning.toLocaleString()} m³ (${w.available?(w.planning/w.available*100).toFixed(0):0}% utilisation).
+      ${w.largest_risk?`Largest risk: <b>${esc(w.largest_risk.name)}</b> — ${w.largest_risk.quantity.toLocaleString()} m³ with programme exposure ${fmt(w.largest_risk.programme_exposure)}.`:'No programme exposure in this week.'}
+      ${w.risk==='RED'?' Open the Allocation Workbench to resolve the shortage.':''}</div>
+      <div style="margin-top:10px"><button class="btn" onclick="show('workbench')">Open Allocation Workbench</button></div>`;
+  } else $('#weekDetail').style.display='none';
+}
+
+/* ---------------- Allocation Workbench ---------------- */
+async function loadWorkbench(){
+  const caps=await api(`/api/capacity?plant=${encodeURIComponent(state.plant)}`);
+  const sel=$('#bucketSel');
+  if(!caps.length){$('#wbBanner').innerHTML='<div class="muted">No capacity defined for this plant.</div>';return}
+  sel.innerHTML=caps.slice(0,12).map(b=>`<option value="${b.production_date}">${b.product} · week ${b.production_date} · ${b.available.toLocaleString()} m³ avail</option>`).join('');
+  if(state.bucket&&caps.some(b=>b.production_date===state.bucket))sel.value=state.bucket;
+  await runAlloc();
+}
+async function runAlloc(){
+  const pd=$('#bucketSel').value; if(!pd)return;
+  try{
+    const a=await api(`/api/allocation/run?plant=${encodeURIComponent(state.plant)}&production_date=${pd}`,{method:'POST'});
+    state.allocResult=a;state.bucket=pd;
+    $('#wbBanner').innerHTML=a.rule.startsWith('Rule 2')
+      ?`<div class="banner rule2">${esc(a.rule)} — ${a.planning_demand.toLocaleString()} m³ planning demand vs ${a.capacity.toLocaleString()} m³ available.</div>`
+      :`<div class="banner rule1">${esc(a.rule)}</div>`;
+    $('#wbKpis').innerHTML=[['Capacity',a.capacity.toLocaleString()+' m³'],['Allocated',a.allocations.reduce((s,x)=>s+x.recommended,0).toFixed(0)+' m³'],['Contribution',fmt(a.contribution)],['Programme protected',fmt(a.programme)],['Total protected value',fmt(a.total_value)]]
+      .map(x=>`<div class="card"><div class="label">${x[0]}</div><div class="value">${x[1]}</div></div>`).join('');
+    $('#allocTable').innerHTML=a.allocations.map((x,i)=>`<tr>
+      <td>${i+1}</td><td><b>${esc(x.name)}</b><br><span class="small muted mono">${x.demand_id}</span></td>
+      <td>${typeTag(x.type)}</td><td>${x.quantity.toFixed(0)}${x.already_allocated?`<br><span class="small muted">${x.already_allocated} done</span>`:''}</td>
+      <td><b>${x.recommended.toFixed(0)}</b></td><td>${fmt(x.margin)}/m³</td><td>${fmt(x.contribution)}</td>
+      <td>${x.programme_potential?fmt(x.programme_protected)+' <span class="small muted">of '+fmt(x.programme_potential)+'</span>':'—'}</td>
+      <td><b>${x.score}</b></td><td>${confPill(x.confidence)}</td>
+      <td>${x.action==='Defer'?'<span class="pill fore">Defer</span>':x.action==='Partial'?'<span class="pill prob">Partial</span>':'<span class="pill firm">Allocate</span>'}
+        <button class="btn secondary" style="margin-left:6px" onclick="openOverride('${x.demand_id}')">Override</button></td></tr>`).join('');
+    buildScenario();
+  }catch(e){alert(e.message)}
+}
+let ovId=null;
+function openOverride(id){
+  ovId=id;const a=(state.allocResult?.allocations||[]).find(x=>x.demand_id===id);
+  if(!a)return;
+  $('#ovName').textContent=a.name;$('#ovRec').textContent=a.recommended.toFixed(0);
+  $('#ovActual').value=a.recommended;$('#ovReason').value='';$('#ovReasonSel').value='';$('#ovReason').classList.remove('reason-missing');
+  $('#overrideModal').classList.add('open');
+}
+async function saveOverride(){
+  const reason=$('#ovReason').value.trim();
+  if(!reason){$('#ovReason').classList.add('reason-missing');$('#ovReason').focus();return}
+  try{
+    const r=await api(`/api/allocation/override?plant=${encodeURIComponent(state.plant)}`,{method:'POST',body:JSON.stringify({demand_id:ovId,actual:Number($('#ovActual').value),reason,user:$('#ovUser').value||'demo-supervisor'})});
+    closeModal('overrideModal');
+    alert(`Override recorded. Value impact ${fmtS(r.delta_value)}.${r.review_required?'\n\nRule 6: impact exceeds the extreme-trade-off threshold — cross-functional Allocation Review triggered.':''}`);
+    runAlloc();loadDashboard();
+  }catch(e){alert(e.message)}
+}
+async function approveAll(){
+  if(!confirm('Accept the full system recommendation? Allocations will be committed and audited.'))return;
+  try{const r=await api(`/api/allocation/approve?plant=${encodeURIComponent(state.plant)}`,{method:'POST'});alert(r.accepted+' allocations accepted.');loadDashboard();loadDemands()}catch(e){alert(e.message)}
+}
+
+/* ---------------- Scenario simulator ---------------- */
+async function buildScenario(){
+  const box=$('#scenarioInputs');
+  if(!state.allocResult){
+    try{state.allocResult=await api(`/api/allocation/run?plant=${encodeURIComponent(state.plant)}`,{method:'POST'})}catch(e){}
+  }
+  const a=state.allocResult;
+  if(!a){box.innerHTML='<div class="muted">No allocation available.</div>';return}
+  box.innerHTML=a.allocations.map(x=>`<div style="display:grid;grid-template-columns:1.7fr 1fr .9fr;gap:8px;align-items:center;margin-bottom:8px">
+    <span><b>${esc(x.name)}</b> <span class="small muted">max ${(x.quantity-x.already_allocated).toFixed(0)} m³</span></span>
+    <input id="sc_${x.demand_id}" type="number" min="0" max="${x.quantity}" value="${x.recommended}">
+    <span class="small muted">${typeTag(x.type)} ${confPill(x.confidence)}</span></div>`).join('');
+}
+async function runScenario(){
+  const allocations={};$$('#scenarioInputs input').forEach(i=>allocations[i.id.substring(3)]=Number(i.value||0));
+  try{
+    const s=await api('/api/scenario/run',{method:'POST',body:JSON.stringify({plant:state.plant,production_date:state.allocResult?.production_date,allocations})});
+    const d=s.delta;
+    $('#scenarioResult').innerHTML=`
+      <div class="impact">
+        <div class="card"><div class="label">Allocated</div><div class="value">${s.allocated.toFixed(0)} m³</div><div class="sub">capacity ${s.capacity.toLocaleString()} m³</div></div>
+        <div class="card"><div class="label">Contribution</div><div class="value">${fmt(s.contribution)}</div></div>
+        <div class="card"><div class="label">Programme protected</div><div class="value">${fmt(s.programme)}</div></div>
+      </div>
+      <div class="delta">
+        <div class="card"><div class="label">Scenario total value</div><div class="value">${fmt(s.total_value)}</div></div>
+        <div class="card"><div class="label">System recommendation</div><div class="value">${fmt(s.recommendation.total_value)}</div></div>
+      </div>
+      <div class="card"><div class="label">Net impact vs recommendation</div>
+        <div class="value ${d.total_value>=0?'kpi-good':'kpi-bad'}" style="font-size:30px">${fmtS(d.total_value)}</div>
+        <div class="sub">Contribution ${fmtS(d.contribution)} · Programme ${fmtS(d.programme)}</div></div>
+      <p class="small muted" style="margin-top:10px">The engine is not saying one customer is "more important" — it shows which allocation creates greater Group value given today's capacity and economic consequences.</p>`;
+  }catch(e){alert(e.message)}
+}
+
+/* ---------------- Exceptions / Audit / KPIs ---------------- */
+async function loadExceptions(){
+  const es=await api(`/api/exceptions?plant=${encodeURIComponent(state.plant)}`);
+  $('#exceptionList').innerHTML=es.length?es.map(e=>`<div class="alert ${e.level}"><span><b>${e.level}</b> &nbsp;<b>${esc(e.title)}</b><br><span class="small">${esc(e.rule)} — ${esc(e.detail)}</span></span><span>${e.value?fmt(e.value):''}</span></div>`).join(''):'<div class="muted">No active exceptions.</div>';
+}
+async function loadAudit(){
+  const rows=await api(`/api/audit?plant=${encodeURIComponent(state.plant)}`);
+  $('#auditTable').innerHTML=rows.length?rows.map(a=>`<tr>
+    <td class="small mono">${a.timestamp.replace('T',' ').slice(0,19)}</td><td class="mono">${esc(a.demand_id)}</td>
+    <td>${Number(a.recommended).toFixed(0)} m³</td><td><b>${Number(a.actual).toFixed(0)} m³</b></td>
+    <td class="${a.delta_value>=0?'kpi-good':'kpi-bad'}">${fmtS(a.delta_value)}</td>
+    <td class="small">${esc(a.reason)}</td><td>${esc(a.user)}</td>
+    <td>${a.review_flag?'<span class="pill" style="background:#fdeeee;color:#9c2626">REVIEW</span>':'—'}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">No decisions yet. Overrides are recorded here with a mandatory reason.</td></tr>';
+}
+async function loadKpis(){
+  const rows=await api('/api/kpis');
+  $('#kpiTable').innerHTML=rows.map(k=>{
+    const chg=(k.pilot_val-k.before_val)/k.before_val*100;
+    const good=k.direction==='down'?chg<0:chg>0;
+    const unit=k.unit==='RM'?'':k.unit;
+    const f=v=>k.unit==='RM'?fmt(v):Number(v).toLocaleString()+(unit?' '+unit:'');
+    return `<tr><td><b>${esc(k.name)}</b></td><td>${f(k.before_val)}</td><td>${f(k.pilot_val)}</td>
+      <td class="${good?'kpi-good':'kpi-bad'}">${chg>=0?'+':''}${chg.toFixed(0)}%</td></tr>`}).join('');
+}
+
+/* ---------------- AI intake ---------------- */
+async function extractAI(){
+  try{
+    const x=await api('/api/ai/extract',{method:'POST',body:JSON.stringify({text:$('#aiText').value})});
+    const e=x.extracted;
+    $('#aiResult').innerHTML=`<div class="card">
+      <div class="impact">
+        <div><div class="label">Project</div><b>${esc(e.project)}</b></div>
+        <div><div class="label">Quantity</div><b>${e.quantity} m³</b></div>
+        <div><div class="label">AI confidence</div><b>${Math.round(x.confidence*100)}%</b></div>
+      </div>
+      <div class="codebox">${esc(JSON.stringify(e,null,2))}</div>
+      <p class="small muted">Status: Pending human validation · Source: WhatsApp · Record #${x.id}</p>
+      <button class="btn green" onclick="openReview(${x.id})">Review &amp; validate</button></div>`;
+    loadIntake();
+  }catch(e){alert(e.message)}
+}
+async function loadIntake(){
+  const rows=await api('/api/ai/intake');
+  const pend=rows.filter(r=>r.status==='Pending Review');
+  $('#intakeList').innerHTML=pend.length?pend.map(r=>`<div class="alert AMBER"><span><b>#${r.id} · ${esc(r.extracted.project)}</b> — ${r.extracted.quantity} m³ · ${esc(r.extracted.product)} · by ${r.extracted.required_date}<br><span class="small muted">"${esc(r.raw_text.slice(0,110))}" · confidence ${Math.round(r.confidence*100)}%</span></span><span><button class="btn" onclick="openReview(${r.id})">Review</button></span></div>`).join(''):'<div class="muted">No pending items.</div>';
+}
+async function openReview(id){
+  const rows=await api('/api/ai/intake');
+  const r=rows.find(x=>x.id===id);if(!r)return;
+  state.reviewId=id;
+  $('#rv_project').value=r.extracted.project;$('#rv_qty').value=r.extracted.quantity;
+  $('#rv_product').value=r.extracted.product;$('#rv_date').value=r.extracted.required_date;
+  $('#rv_conf').value=r.extracted.confidence;$('#rv_margin').value=r.extracted.margin_per_unit||0;
+  $('#rvRaw').textContent='Source: "'+r.raw_text+'"';
+  $('#aiReviewModal').classList.add('open');
+}
+async function reviewAI(action){
+  const edits={project:$('#rv_project').value,quantity:Number($('#rv_qty').value),product:$('#rv_product').value,
+    required_date:$('#rv_date').value,confidence:$('#rv_conf').value,margin_per_unit:Number($('#rv_margin').value||0)};
+  try{
+    const r=await api(`/api/ai/intake/${state.reviewId}/review`,{method:'POST',body:JSON.stringify({action,user:'demo-scheduler',edits})});
+    closeModal('aiReviewModal');
+    alert(r.status==='Approved'?`Approved into Demand Register as ${r.demand_id}.`:'Rejected.');
+    loadIntake();loadDemands();loadDashboard();
+  }catch(e){alert(e.message)}
+}
+
+/* ---------------- Import ---------------- */
+function openImport(){$('#importFile').value='';$('#importPreview').innerHTML='';$('#importSummary').textContent='';$('#commitBtn').disabled=true;$('#importModal').classList.add('open')}
+async function previewImport(){
+  const f=$('#importFile').files[0];if(!f){alert('Choose a file first');return}
+  const fd=new FormData();fd.append('file',f);
+  try{
+    const r=await fetch('/api/import/preview',{method:'POST',body:fd});
+    if(!r.ok)throw new Error((await r.json()).detail);
+    const d=await r.json();
+    state.importRows=d.rows;
+    $('#importSummary').innerHTML=`${d.total} rows · <b class="kpi-good">${d.valid} valid</b> · <b class="kpi-bad">${d.invalid} invalid</b>`;
+    $('#importPreview').innerHTML='<table><thead><tr><th>Row</th><th>Type</th><th>Customer / Project</th><th>Plant</th><th>Product</th><th>Qty</th><th>Required</th><th>Margin</th><th>Confidence</th><th>Validation</th></tr></thead><tbody>'+
+      d.rows.map(r=>`<tr style="${r.valid?'':'background:#fdeeee'}"><td>${r.row}</td><td>${esc(r.demand_type)}</td><td>${esc(r.customer_name||r.project_name)}</td><td>${esc(r.plant)}</td><td>${esc(r.product)}</td><td>${r.quantity}</td><td>${esc(r.required_date)}</td><td>${r.margin_per_unit}</td><td>${esc(r.confidence)}</td><td class="small">${r.valid?'<span class="kpi-good">OK</span>':esc(r.errors.join('; '))}</td></tr>`).join('')+'</tbody></table>';
+    $('#commitBtn').disabled=d.valid===0;
+  }catch(e){alert(e.message)}
+}
+async function commitImport(){
+  try{
+    const r=await api('/api/import/commit',{method:'POST',body:JSON.stringify({rows:state.importRows})});
+    closeModal('importModal');alert(r.imported+' demands imported.');loadDemands();loadDashboard();
+  }catch(e){alert(e.message)}
+}
+
+/* ---------------- Settings ---------------- */
+async function loadSettings(){
+  const rules=await api('/api/rules');
+  $('#rulesTable').innerHTML=rules.map(r=>`<tr><td class="mono small">${esc(r.key)}</td>
+    <td><input style="width:110px" type="number" step="0.01" value="${r.value}" id="rule_${esc(r.key)}" onchange="saveRule('${esc(r.key)}')"></td>
+    <td class="small muted">${esc(r.description)}</td></tr>`).join('');
+  const caps=await api(`/api/capacity?plant=${encodeURIComponent(state.plant)}`);
+  $('#capTable').innerHTML=caps.slice(0,12).map(b=>`<tr><td>${esc(b.product)}</td><td class="mono small">${b.production_date}</td>
+    <td>${b.theoretical.toLocaleString()}</td><td>${b.maintenance}</td><td>${b.downtime}</td><td>${b.changeover}</td><td><b>${b.available.toLocaleString()}</b></td></tr>`).join('');
+}
+async function saveRule(key){
+  try{await api('/api/rules/'+key,{method:'PUT',body:JSON.stringify({value:Number($('#rule_'+key).value)})});loadDashboard()}
+  catch(e){alert(e.message)}
+}
+async function resetDemo(){
+  if(!confirm('Reset all demo data to seed state?'))return;
+  await api('/api/reset',{method:'POST'});alert('Seed data restored.');location.reload();
+}
+
+boot();
+</script>
+</body></html>
