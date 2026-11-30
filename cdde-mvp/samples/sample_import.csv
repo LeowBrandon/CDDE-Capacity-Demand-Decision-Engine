@@ -1,0 +1,6 @@
+Demand ID,Type,Customer,Project,Plant,Product,Qty,Required Date,Latest Date,Margin,Programme Days,Programme Cost Per Day,Status
+IMP-101,External,Delta Builders,,Plant 02,AAC Block,350,,,118,0,0,Firm
+IMP-102,Internal,,Project R,Plant 02,AAC Block,280,,,92,2,18000,Firm
+IMP-103,External,Northgate,,Plant 02,AAC Block,500,,,122,0,0,Probable
+IMP-104,Internal,,Project S,Plant 02,AAC Block,620,,,88,5,21000,Probable
+IMP-105,External,Orchard Dev,,Plant 02,AAC Block,400,,,115,0,0,Forecast
