@@ -1,0 +1,6 @@
+Demand ID,Type,Customer,Project,Plant,Product,Qty,Required Date,Latest Date,Margin,Programme Days,Programme Cost Per Day,Programme Mode,Status
+IMP-201,External,Delta Builders,,Plant 02,AAC Block,350,2026-12-03,2026-12-06,118,0,0,proportional,Firm
+IMP-202,Internal,,Project R,Plant 02,AAC Block,280,2026-12-04,2026-12-05,92,2,18000,threshold,Firm
+IMP-203,External,Northgate,,Plant 02,AAC Panel,220,2026-12-05,2026-12-09,175,0,0,proportional,Probable
+IMP-204,Internal,,Project S,Plant 05,Ready-Mix,620,2026-12-04,2026-12-07,62,5,21000,proportional,Probable
+IMP-205,External,Orchard Dev,,Plant 05,Precast Beam,180,2026-12-08,2026-12-12,190,0,0,proportional,Forecast
