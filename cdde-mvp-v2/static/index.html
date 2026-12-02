@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CDDE v2.0 — Capacity &amp; Demand Decision Engine</title>
+  <meta name="description" content="Constrained-capacity allocation and integrated demand planning decision-support engine for building materials plants.">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">CD</div>
+    <div>
+      <h1>CDDE — Capacity &amp; Demand Decision Engine</h1>
+      <div class="brand-sub">MVP v2.0 · Local decision ownership with transparent Group-wide economic rules</div>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <span class="meta-chip" id="todayChip">Loading…</span>
+    <span class="meta-chip mono" id="solverChip">Solver</span>
+    <div class="ctrl-group">
+      <label class="ctrl-label" for="plantSel">Plant</label>
+      <select id="plantSel" aria-label="Select plant"></select>
+    </div>
+    <div class="ctrl-group">
+      <label class="ctrl-label" for="productSel">Product</label>
+      <select id="productSel" aria-label="Select product line"></select>
+    </div>
+    <div class="ctrl-group">
+      <label class="ctrl-label" for="roleSel">Role</label>
+      <select id="roleSel" aria-label="Governance role">
+        <option value="plant_supervisor" selected>Plant Supervisor</option>
+        <option value="plant_scheduler">Plant Scheduler</option>
+        <option value="commercial_rep">Commercial Rep</option>
+        <option value="review_committee">Cross-Functional Review</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<nav class="nav-bar" id="navBar" aria-label="Primary operational views">
+  <button data-view="dashboard" class="active">Command Center</button>
+  <button data-view="demands">Demand Register</button>
+  <button data-view="planning">12-Week Planning</button>
+  <button data-view="workbench">Allocation Workbench</button>
+  <button data-view="scenario">Scenario Simulator</button>
+  <button data-view="forecast">Demand Forecast</button>
+  <button data-view="exceptions">Exception Center <span class="nav-badge" id="badgeExceptions" style="display:none"></span></button>
+  <button data-view="ai">AI &amp; Document Intake <span class="nav-badge amber" id="badgeAi" style="display:none"></span></button>
+  <button data-view="audit">Audit &amp; Analytics</button>
+  <button data-view="kpis">Pilot KPIs</button>
+  <button data-view="settings">Settings</button>
+</nav>
+
+<main>
+  <!-- 1. Plant Command Center -->
+  <section id="dashboard" class="view active">
+    <div id="ruleBanner"></div>
+    <div class="grid grid-5" id="dashKpis" style="margin-bottom:14px"></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head">
+        <h2 class="card-title">Usable Capacity Waterfall (m³)</h2>
+        <span class="small muted">Theoretical − Maintenance − Downtime − Changeover − Committed + Finished Stock = Available</span>
+      </div>
+      <div class="chart-host" id="waterfallChart"></div>
+    </div>
+    <div class="grid grid-2-wide">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Recommended Allocation (Current Week)</h2>
+          <button class="btn sm" data-jump-view="workbench">Open Allocation Workbench</button>
+        </div>
+        <div id="recSummary"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Active Exceptions</h2>
+          <button class="btn secondary sm" data-jump-view="exceptions">View All</button>
+        </div>
+        <div id="dashExceptions"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Integrated Demand Register -->
+  <section id="demands" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Integrated Demand Register</h2>
+        <p>Single combined pool for external sales orders and internal project schedules with confidence weighting.</p>
+      </div>
+      <div class="actions-row">
+        <span class="small muted" id="demandCountChip"></span>
+        <button class="btn secondary sm" id="btnExportDemands">Export CSV</button>
+        <button class="btn secondary sm" id="btnOpenImport">Import Excel / CSV</button>
+        <button class="btn sm" id="btnAddDemand">+ Add Demand</button>
+      </div>
+    </div>
+    <div class="filters-bar">
+      <select id="fltProduct">
+        <option value="all">Product: All at plant</option>
+        <option value="current">Product: Selected line only</option>
+      </select>
+      <select id="fltType">
+        <option value="">Type: All</option>
+        <option value="External">External</option>
+        <option value="Internal">Internal</option>
+      </select>
+      <select id="fltConf">
+        <option value="">Confidence: All</option>
+        <option value="Firm">Firm</option>
+        <option value="Probable">Probable</option>
+        <option value="Forecast">Forecast</option>
+      </select>
+      <select id="fltStatus">
+        <option value="">Status: All</option>
+        <option value="Open">Open</option>
+        <option value="Partial">Partial</option>
+        <option value="Allocated">Allocated</option>
+        <option value="Deferred">Deferred</option>
+        <option value="Closed">Closed</option>
+      </select>
+      <input id="fltText" placeholder="Search ID, customer, or project…" style="min-width:220px">
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Project / Customer</th><th>Type</th><th>Product</th>
+              <th>Qty</th><th>Committed</th><th>Required / Latest</th><th>Margin</th>
+              <th>Programme Exposure</th><th>Confidence</th><th>Status</th><th>Source</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="demandTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 12-Week Rolling Demand vs Capacity -->
+  <section id="planning" class="view">
+    <div class="page-head">
+      <div>
+        <h2>12-Week Rolling Demand vs Capacity</h2>
+        <p id="planningWeightsNote">Click any week bar or card to inspect shortages, deferrable slack, and programme risks.</p>
+      </div>
+      <div class="legend-row">
+        <span><span class="legend-swatch" style="background:#1b56c4"></span>Firm</span>
+        <span><span class="legend-swatch" style="background:#6ea0e6"></span>Probable (weighted)</span>
+        <span><span class="legend-swatch" style="background:#c5d4e6"></span>Forecast (weighted)</span>
+        <span><span class="legend-swatch" style="background:#0f2942"></span>Available Capacity</span>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="chart-host" id="rollingChart"></div>
+    </div>
+    <div class="week-grid" id="weekCards"></div>
+    <div class="card" id="weekDetailCard" style="margin-top:14px;display:none"></div>
+  </section>
+
+  <!-- 4. Allocation Workbench -->
+  <section id="workbench" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Allocation Workbench</h2>
+        <p>Exact MILP allocation with Rule 4 Forecast cap, minimum batch/commitment constraints, and human sign-off.</p>
+      </div>
+      <div class="actions-row">
+        <select id="bucketSel" style="width:auto;min-width:240px"></select>
+        <select id="progModeSel" style="width:auto" title="Programme protection economic model">
+          <option value="auto">Mode: Per-Order Auto</option>
+          <option value="proportional">Mode: Proportional Delay</option>
+          <option value="threshold">Mode: Critical-Path Threshold (MILP)</option>
+        </select>
+        <button class="btn secondary sm" id="btnRunAlloc">Re-run Optimiser</button>
+        <button class="btn success sm" id="btnApproveAll">Accept Recommendation</button>
+      </div>
+    </div>
+    <div id="wbBanner"></div>
+    <div class="grid grid-5" id="wbKpis" style="margin-bottom:14px"></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Demand</th><th>Type &amp; Conf.</th><th>Remaining Req.</th>
+              <th>Recommended</th><th>Contribution</th><th>Programme Protected</th>
+              <th>Priority Score</th><th>Action</th><th>Control</th>
+            </tr>
+          </thead>
+          <tbody id="allocTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Scenario Simulator -->
+  <section id="scenario" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Scenario Simulator — "What Should We Produce?"</h2>
+        <p>Compare Margin-Only, Protect-Internal, and Custom allocations against the Group-optimal MILP plan.</p>
+      </div>
+      <span class="small muted" id="scenarioCapLabel"></span>
+    </div>
+    <div class="preset-tabs" id="presetButtons"></div>
+    <div class="grid grid-2-split" style="margin-bottom:14px">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Interactive Allocation Sliders</h3>
+          <button class="btn sm" id="btnRunScenario">Calculate &amp; Save</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <input id="scenarioName" value="Custom What-If Scenario" placeholder="Scenario label…" style="max-width:260px">
+          <span class="small" id="scenarioMeter"></span>
+        </div>
+        <div id="scenarioInputs"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Economic Trade-off Comparison</h3>
+          <div class="legend-row">
+            <span><span class="legend-swatch" style="background:#1b56c4"></span>Contribution</span>
+            <span><span class="legend-swatch" style="background:#117a4b"></span>Programme Protected</span>
+          </div>
+        </div>
+        <div class="chart-host" id="scenarioChart"></div>
+        <div id="scenarioResultBox" style="margin-top:12px">
+          <p class="small muted">Select a preset or move the sliders and click <b>Calculate &amp; Save</b> to inspect the ringgit delta versus the CDDE recommendation.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">Saved Scenario History</h3></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Run Time</th><th>Scenario</th><th>Contribution</th><th>Programme</th><th>Total Value</th><th>Delta vs Optimal</th></tr>
+          </thead>
+          <tbody id="scenarioHistoryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Demand Forecasting -->
+  <section id="forecast" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Demand Forecasting &amp; Anomaly Detection</h2>
+        <p>Baseline forecast blending 8-week seasonal history with firm &amp; probable pipeline + 80%/95% prediction intervals (Proposal Sec 44).</p>
+      </div>
+      <div class="legend-row">
+        <span><span class="legend-swatch" style="background:#1b56c4"></span>Baseline Forecast</span>
+        <span><span class="legend-swatch" style="background:#117a4b"></span>Registered Pipeline</span>
+        <span><span class="legend-swatch" style="background:#0f2942"></span>Available Capacity</span>
+      </div>
+    </div>
+    <div class="grid grid-4" id="forecastKpis" style="margin-bottom:14px"></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="chart-host" id="forecastChart"></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Week</th><th>Capacity</th><th>Registered Plan</th><th>Seasonal Base</th><th>Point Forecast</th><th>80% CI (m³)</th><th>95% CI (m³)</th><th>Status</th></tr>
+          </thead>
+          <tbody id="forecastTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Exception Center -->
+  <section id="exceptions" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Exception Center</h2>
+        <p>Management-by-exception queue: only capacity shortages, critical programme risks (Rule 3), low-confidence caps (Rule 4), forecast spikes, and Rule 6 reviews.</p>
+      </div>
+      <div class="actions-row">
+        <select id="fltExcLevel" style="width:auto">
+          <option value="">Severity: All</option>
+          <option value="RED">RED Critical Only</option>
+          <option value="AMBER">AMBER Warning Only</option>
+        </select>
+        <button class="btn secondary sm" id="btnRefreshExc">Refresh</button>
+      </div>
+    </div>
+    <div class="card" id="exceptionList"></div>
+  </section>
+
+  <!-- 8. AI & Document Intake -->
+  <section id="ai" class="view">
+    <div class="page-head">
+      <div>
+        <h2>AI &amp; Document Demand Intake</h2>
+        <p>AI assists unstructured data capture with per-field confidence and ambiguity flags — a human scheduler always validates before entry.</p>
+      </div>
+    </div>
+    <div class="grid grid-2" style="margin-bottom:14px">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">WhatsApp / Email / Site Note Extraction</h3>
+          <select id="aiSourceType" style="width:auto">
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="Email">Email</option>
+            <option value="Site Note">Site Note</option>
+          </select>
+        </div>
+        <textarea id="aiText" rows="5">Need another 450 cubes for Block C by Friday. Site is now pushing the programme with 4 days delay risk.</textarea>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <button class="btn sm" id="btnExtractAi">Extract Structured Demand</button>
+          <span class="small muted">Strict separation: AI extracts, human validates, MILP decides.</span>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--border-subtle);margin:16px 0">
+        <div class="card-head" style="margin-bottom:8px">
+          <h3 class="card-title">Document / OCR Text Upload</h3>
+          <span class="small muted">PO / Dispatch Schedule (.txt, .csv, .md)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="file" id="docFile" accept=".txt,.csv,.md">
+          <button class="btn secondary sm" id="btnUploadDoc" style="white-space:nowrap">Extract Document</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Extraction Result &amp; Field Confidence</h3></div>
+        <div id="aiResult" class="muted small">Run an extraction to view structured JSON, per-field confidence scores, and ambiguity checks (Proposal Sec 43).</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">Human Validation Queue</h3></div>
+      <div id="intakeQueue"></div>
+    </div>
+  </section>
+
+  <!-- 9. Audit Trail & Override Analytics -->
+  <section id="audit" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Decision Audit Trail &amp; Override Analytics</h2>
+        <p>Full traceability of accepted recommendations, supervisor overrides, Rule 6 reviews, and algorithm calibration insights.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn secondary sm" id="btnExportAudit">Export CSV</button>
+        <button class="btn secondary sm" id="btnRefreshAudit">Refresh</button>
+      </div>
+    </div>
+    <div class="grid grid-4" id="auditAnalytics" style="margin-bottom:14px"></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head"><h3 class="card-title">Override Reasons Breakdown ("What Does the Algorithm Get Wrong?")</h3></div>
+      <div id="overrideReasonsBox"></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Timestamp</th><th>Action</th><th>Demand</th><th>Recommended</th><th>Actual</th><th>Value Delta</th><th>Reason / Notes</th><th>User</th><th>Rule 6 Review</th></tr>
+          </thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Pilot Business Outcomes & KPIs -->
+  <section id="kpis" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Pilot Business Outcomes &amp; Economic Value Proof</h2>
+        <p>Measured in real financial outcomes — lower finished-goods inventory, higher contribution margin, fewer avoidable programme days (Proposal Sec 10, 18, 52).</p>
+      </div>
+    </div>
+    <div class="grid grid-5" id="kpiSummaryCards" style="margin-bottom:14px"></div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Editable Baseline vs Pilot Performance Table</h3>
+        <span class="small muted">Edit any Before / Pilot figure to recalculate annualised Group economic value live.</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Outcome KPI &amp; Proposal Target</th><th>Before (Baseline)</th><th>Pilot Actual</th><th>Change</th></tr></thead>
+          <tbody id="kpiTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. Settings -->
+  <section id="settings" class="view">
+    <div class="page-head">
+      <div>
+        <h2>Settings — Business Rules &amp; Capacity Calendar</h2>
+        <p>All scoring weights, confidence weights, governance thresholds, and weekly plant capacity parameters are live-configurable.</p>
+      </div>
+      <button class="btn danger sm" id="btnOpenReset">Reset Seed Data</button>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Configurable Business Rules</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rule Key</th><th>Value</th><th>Description</th></tr></thead>
+            <tbody id="rulesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Capacity Calendar (Inline Editable)</h3>
+          <span class="small muted">Selected plant &amp; product</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Week</th><th>Theor.</th><th>Maint.</th><th>Down</th><th>Chg.</th><th>Stock</th><th>Available</th></tr></thead>
+            <tbody id="capTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Explainability Slide-Over Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop">
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <h3 id="drawerTitle" style="margin-top:0">Decision Explainability</h3>
+    <div id="drawerBody"></div>
+  </aside>
+</div>
+
+<!-- Add / Edit Demand Modal -->
+<div class="modal" id="demandModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="demandModalTitle">Add Demand</h3>
+      <button class="btn secondary xs" data-close-modal="demandModal">Close</button>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label for="f_type">Demand Type</label><select id="f_type"><option value="External">External</option><option value="Internal">Internal</option></select></div>
+      <div class="field"><label for="f_conf">Confidence Level</label><select id="f_conf"><option value="Firm">Firm</option><option value="Probable">Probable</option><option value="Forecast">Forecast</option></select></div>
+      <div class="field"><label for="f_plant">Plant</label><select id="f_plant"></select></div>
+      <div class="field"><label for="f_product">Product</label><select id="f_product"></select></div>
+      <div class="field"><label for="f_customer">Customer Name</label><input id="f_customer" placeholder="External customer"></div>
+      <div class="field"><label for="f_project">Project Name</label><input id="f_project" placeholder="Internal project"></div>
+      <div class="field"><label for="f_qty">Quantity (m³)</label><input id="f_qty" type="number" min="1"></div>
+      <div class="field"><label for="f_margin">Contribution Margin (RM/m³)</label><input id="f_margin" type="number" step="0.5"></div>
+      <div class="field"><label for="f_date">Required Date</label><input id="f_date" type="date"></div>
+      <div class="field"><label for="f_latest">Latest Acceptable Date</label><input id="f_latest" type="date"></div>
+      <div class="field"><label for="f_days">Programme Days at Risk</label><input id="f_days" type="number" min="0"></div>
+      <div class="field"><label for="f_cost">Programme Cost / Day (RM)</label><input id="f_cost" type="number" min="0"></div>
+      <div class="field"><label for="f_pmode">Programme Protection Mode</label><select id="f_pmode"><option value="proportional">Proportional (Linear)</option><option value="threshold">Critical-Path Threshold (Step)</option></select></div>
+      <div class="field"><label for="f_op_pen">Operational Penalty (RM/m³)</label><input id="f_op_pen" type="number" min="0" step="0.5"></div>
+      <div class="field"><label for="f_min_commit">Min Contractual Commit (m³)</label><input id="f_min_commit" type="number" min="0"></div>
+      <div class="field"><label for="f_min_batch">Min Production Batch (m³)</label><input id="f_min_batch" type="number" min="0"></div>
+      <div class="field"><label for="f_urg">Delivery Urgency (0-100)</label><input id="f_urg" type="number" min="0" max="100"></div>
+      <div class="field"><label for="f_ctr">Contractual Priority (0-100)</label><input id="f_ctr" type="number" min="0" max="100"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="demandModal">Cancel</button>
+      <button class="btn" id="btnSaveDemand">Save Demand</button>
+    </div>
+  </div>
+</div>
+
+<!-- Supervisor Override Modal -->
+<div class="modal" id="overrideModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Supervisor Override — <span id="ovDemandName"></span></h3>
+      <button class="btn secondary xs" data-close-modal="overrideModal">Close</button>
+    </div>
+    <p class="small muted" style="margin-top:0">System recommendation: <strong id="ovRecInfo"></strong>. Rule 5 requires a reason; economic impacts exceeding the Rule 6 threshold trigger Cross-Functional Allocation Review.</p>
+    <div class="form-grid">
+      <div class="field"><label for="ovActual">Actual Allocation (m³)</label><input id="ovActual" type="number" min="0"></div>
+      <div class="field"><label for="ovUser">Supervisor Name</label><input id="ovUser" value="demo-supervisor"></div>
+      <div class="field full">
+        <label for="ovReasonSel">Standard Override Reason (Proposal Sec 33)</label>
+        <select id="ovReasonSel">
+          <option value="">Choose standard reason…</option>
+          <option>Customer contractual commitment</option>
+          <option>Production constraint</option>
+          <option>Data incorrect</option>
+          <option>Customer escalation</option>
+          <option>Project information outdated</option>
+          <option>Other</option>
+        </select>
+        <input id="ovReason" style="margin-top:7px" placeholder="Mandatory explanation for decision audit trail…">
+      </div>
+    </div>
+    <div class="small" id="ovPreview" style="margin-bottom:10px"></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary)">
+      <input type="checkbox" id="ovAllowOver" style="width:auto"> Allow overtime / temporary capacity override if bucket limit exceeded
+    </label>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="overrideModal">Cancel</button>
+      <button class="btn danger" id="btnSubmitOverride">Record Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rule 6 Cross-Functional Review Resolution Modal -->
+<div class="modal" id="rule6Modal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Cross-Functional Allocation Review — Audit <span id="r6AuditId"></span></h3>
+      <button class="btn secondary xs" data-close-modal="rule6Modal">Close</button>
+    </div>
+    <p class="small muted">Rule 6 extreme trade-off resolution. Selecting <b>Reverted</b> restores the system's recommended allocation automatically.</p>
+    <div class="form-grid">
+      <div class="field full">
+        <label for="r6Decision">Committee Decision</label>
+        <select id="r6Decision">
+          <option value="Approved">Approve Supervisor Override</option>
+          <option value="Reverted">Revert to CDDE Recommendation</option>
+          <option value="Escalated">Escalate to Group Operations</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="r6Notes">Committee Justification Notes</label>
+        <textarea id="r6Notes" rows="3" placeholder="Document commercial / project rationale…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="rule6Modal">Cancel</button>
+      <button class="btn" id="btnSubmitR6">Record Resolution</button>
+    </div>
+  </div>
+</div>
+
+<!-- Excel / CSV Import Modal -->
+<div class="modal" id="importModal" role="dialog" aria-modal="true">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3>Import Demand Register — Excel (.xlsx) / CSV</h3>
+      <button class="btn secondary xs" data-close-modal="importModal">Close</button>
+    </div>
+    <p class="small muted" style="margin-top:0">Automatic column mapping, date normalisation, 3-way duplicate detection (DB ID, intra-file, and semantic), and row-level validation.</p>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <input type="file" id="importFile" accept=".csv,.xlsx" style="max-width:340px">
+      <button class="btn secondary sm" id="btnPreviewImport">Validate File</button>
+      <span id="importSummary" class="small"></span>
+    </div>
+    <div id="importPreview" class="table-wrap" style="max-height:44vh"></div>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="importModal">Cancel</button>
+      <button class="btn success" id="commitImportBtn" disabled>Import Valid Rows</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI Human Validation Modal -->
+<div class="modal" id="aiReviewModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Human Validation — AI Extracted Demand</h3>
+      <button class="btn secondary xs" data-close-modal="aiReviewModal">Close</button>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label for="rv_type">Demand Type</label><select id="rv_type"><option value="Internal">Internal</option><option value="External">External</option></select></div>
+      <div class="field"><label for="rv_name">Project / Customer</label><input id="rv_name"></div>
+      <div class="field"><label for="rv_plant">Plant</label><select id="rv_plant"></select></div>
+      <div class="field"><label for="rv_product">Product</label><select id="rv_product"></select></div>
+      <div class="field"><label for="rv_qty">Quantity (m³)</label><input id="rv_qty" type="number" min="1"></div>
+      <div class="field"><label for="rv_date">Required Date</label><input id="rv_date" type="date"></div>
+      <div class="field"><label for="rv_conf">Confidence</label><select id="rv_conf"><option value="Firm">Firm</option><option value="Probable">Probable</option><option value="Forecast">Forecast</option></select></div>
+      <div class="field"><label for="rv_margin">Margin (RM/m³)</label><input id="rv_margin" type="number"></div>
+      <div class="field"><label for="rv_pdays">Programme Days</label><input id="rv_pdays" type="number" min="0"></div>
+      <div class="field"><label for="rv_pcost">Programme Cost/Day (RM)</label><input id="rv_pcost" type="number" min="0"></div>
+    </div>
+    <p class="small muted" id="rvRawText"></p>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="aiReviewModal">Cancel</button>
+      <button class="btn danger" id="btnRejectAi">Reject</button>
+      <button class="btn success" id="btnApproveAi">Validate &amp; Insert</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Reset Modal -->
+<div class="modal" id="confirmResetModal" role="dialog" aria-modal="true">
+  <div class="modal-box" style="max-width:460px">
+    <div class="modal-head"><h3>Restore Demo Seed State?</h3></div>
+    <p class="small muted">This restores all demands, capacities, business rules, historical series, and KPIs to their initial baseline and clears audit/scenario records.</p>
+    <div class="modal-foot">
+      <button class="btn secondary" data-close-modal="confirmResetModal">Cancel</button>
+      <button class="btn danger" id="btnConfirmReset">Yes, Reset Data</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+"""Integrated Demand Register module."""

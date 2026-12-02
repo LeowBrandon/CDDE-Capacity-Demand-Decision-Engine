@@ -1,0 +1,7 @@
+# Optional production upgrades (auto-detected at runtime by CDDE v2.0)
+# The core app runs 100% identically with built-in exact MILP + native XLSX parser.
+ortools>=9.10
+scipy>=1.12
+openpyxl>=3.1
+pytest>=8.0
+httpx>=0.27
